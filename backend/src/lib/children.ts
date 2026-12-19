@@ -18,16 +18,20 @@ export function temporaryPassword(): string {
  * 保護者のアカウントは対象にしない。パスワードはログに出さない
  */
 export async function resetChildPassword(sub: string): Promise<string> {
-  if (!(await listChildren()).some((c) => c.sub === sub)) throw new HttpError(404, "子どもが見つかりません");
+  const child = (await listChildren()).find((c) => c.sub === sub);
+  if (!child) throw new HttpError(404, "子どもが見つかりません");
   const password = temporaryPassword();
+  // このユーザープールは sub では見つからない（UserNotFoundException）。ユーザー名で指定する
   await new CognitoIdentityProviderClient({}).send(
-    new AdminSetUserPasswordCommand({ UserPoolId: process.env.USER_POOL_ID, Username: sub, Password: password, Permanent: false }),
+    new AdminSetUserPasswordCommand({ UserPoolId: process.env.USER_POOL_ID, Username: child.username, Password: password, Permanent: false }),
   );
   return password;
 }
 
 export interface Child {
   sub: string;
+  /** Cognito のユーザー名（ログインID）。ログにも画面への応答にも出さない（ACC-03） */
+  username: string;
   /** 家族が決めた名前のことがあるため、ログに出さない（ACC-03） */
   nickname: string;
 }
@@ -39,6 +43,6 @@ export async function listChildren(): Promise<Child[]> {
   return (res.Users ?? []).flatMap((u) => {
     const attr = (name: string) => u.Attributes?.find((a) => a.Name === name)?.Value;
     const sub = attr("sub");
-    return sub ? [{ sub, nickname: attr("nickname") ?? "" }] : [];
+    return sub && u.Username ? [{ sub, username: u.Username, nickname: attr("nickname") ?? "" }] : [];
   });
 }
