@@ -38,17 +38,21 @@ export async function askStructured<T>(args: {
     ...(args.images ?? []).map((data) => ({ type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data } })),
     { type: "text" as const, text: args.prompt },
   ];
-  const res = await c.beta.messages.parse({
+  const format = betaZodOutputFormat(args.schema);
+  // parse() は壊れた JSON で例外を投げ、費用を記録できないため、create() で受けて記録してから読み取る
+  const res = await c.beta.messages.create({
     model: args.model,
     max_tokens: 16000,
     system: args.system,
     messages: [{ role: "user", content }],
-    output_config: { format: betaZodOutputFormat(args.schema), effort: args.effort ?? "medium" },
+    output_config: { format, effort: args.effort ?? "medium" },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
   });
   await recordUsage(args.purpose, res.model || args.model, args.model, res.usage);
   if (res.stop_reason === "refusal") throw new RefusalError("AI が応答を断りました");
-  if (!res.parsed_output) throw new Error("AI の応答が決まった形になっていません");
-  return res.parsed_output;
+  if (res.stop_reason !== "end_turn") throw new Error(`AI の応答が途中で止まりました（${res.stop_reason}）`);
+  const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).at(-1);
+  if (!text) throw new Error("AI の応答が決まった形になっていません");
+  return format.parse(text);
 }
