@@ -1,4 +1,4 @@
-// API の費用の計算（COST-01）。料金は Anthropic の料金表（2026-10-06 時点、1M トークンあたりのドル）
+// API の費用の計算（COST-01）。料金は Anthropic の料金表（2026-12 時点、1M トークンあたりのドル）
 // 単位はマイクロドル（1ドル = 1,000,000）の整数で扱い、丸め誤差をためない
 
 export interface ModelPrice {
@@ -9,7 +9,10 @@ export interface ModelPrice {
 }
 
 export const PRICES: Record<string, ModelPrice> = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-opus-5": { input: 5, output: 25, cacheRead: 0.5 },
+  "claude-opus-4-8": { input: 5, output: 25, cacheRead: 0.5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.2 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
   "claude-fable-5-1": { input: 10, output: 50, cacheRead: 0.25 },
@@ -43,9 +46,9 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  generationModel: "claude-opus-5-5",
-  verificationModel: "claude-opus-5-5",
-  gradingModel: "claude-opus-5-5",
+  generationModel: "claude-opus-5-6",
+  verificationModel: "claude-opus-5-6",
+  gradingModel: "claude-opus-5-6",
   monthlyBudgetYen: 1500,
   usdJpy: 150,
 };
